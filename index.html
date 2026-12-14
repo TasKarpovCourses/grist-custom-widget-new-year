@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Интерактивная новогодняя гирлянда</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#102e36;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+#scene{display:block;width:100%;height:100%;background:radial-gradient(ellipse at 50% 0%,#23505a,#102e36 80%)}
+.lamp{transform-box:fill-box;transform-origin:center;opacity:1;animation:glow var(--speed,3.8s) ease-in-out infinite alternate;will-change:opacity,filter}
+@keyframes glow{0%{opacity:.22;filter:drop-shadow(0 0 1px currentColor)}55%{opacity:1;filter:drop-shadow(0 0 10px currentColor)}100%{opacity:.38;filter:drop-shadow(0 0 3px currentColor)}}
+#scene.paused .lamp{animation-play-state:paused}
+.settings{position:fixed;left:13px;bottom:13px;color:#eff8f4}
+.gear{width:34px;height:34px;display:grid;place-items:center;border:1px solid #ffffff28;border-radius:50%;background:#0b252b99;color:#dcebe5;font-size:18px;cursor:pointer;opacity:.72;backdrop-filter:blur(6px);transition:opacity .2s,background .2s}
+.gear:hover,.gear[aria-expanded="true"]{opacity:1;background:#0b252be8}
+.gear:focus-visible,.control:focus-visible,input:focus-visible{outline:2px solid #ffd58a;outline-offset:2px}
+.panel{position:absolute;left:0;bottom:43px;display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid #ffffff26;border-radius:11px;background:#0b252be8;box-shadow:0 5px 20px #0003;backdrop-filter:blur(8px);white-space:nowrap}
+.panel[hidden]{display:none}
+.control{border:1px solid #ffffff30;border-radius:8px;background:#ffffff10;color:inherit;padding:6px 9px;font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.control:hover{background:#ffffff22}
+.speed{display:flex;align-items:center;gap:7px;font-size:11px;color:#d4e5df}
+input[type=range]{width:86px;accent-color:#ffd18a;cursor:pointer}
+@media(max-width:420px){.settings{left:8px;bottom:8px}.panel{gap:7px;padding:8px}.control{padding:6px 8px}.speed{gap:4px}input[type=range]{width:68px}}
+</style>
+</head>
+<body>
+<svg id="scene" role="img" aria-label="Интерактивная новогодняя гирлянда с разноцветными огоньками" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <radialGradient id="halo"><stop stop-color="white" stop-opacity=".85"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+  <mask id="light" maskUnits="userSpaceOnUse" x="-26" y="-26" width="52" height="52"><circle r="26" fill="url(#halo)"/></mask>
+ </defs>
+ <g id="strand"></g>
+</svg>
+<div class="settings">
+ <button class="gear" id="settingsToggle" type="button" aria-label="Настройки гирлянды" aria-expanded="false" aria-controls="settingsPanel" title="Настройки">⚙</button>
+ <div class="panel" id="settingsPanel" role="group" aria-label="Управление гирляндой" hidden>
+  <button class="control" id="toggle" type="button" aria-pressed="false">❚❚ Пауза</button>
+  <label class="speed" for="speed">Скорость <input id="speed" type="range" min="1" max="10" value="5" step="1"></label>
+ </div>
+</div>
+<script>
+const scene=document.querySelector('#scene');
+const strand=document.querySelector('#strand');
+const toggleButton=document.querySelector('#toggle');
+const speedInput=document.querySelector('#speed');
+const settingsToggle=document.querySelector('#settingsToggle');
+const settingsPanel=document.querySelector('#settingsPanel');
+const palette=['#ffbd68','#ff7971','#7fe3bf','#8fc7ff','#ffdb83','#e8a7ff'];
+let isPaused=false;
+let resizeFrame=0;
+
+function draw(){
+ const width=Math.max(1,scene.clientWidth);
+ const height=Math.max(1,scene.clientHeight);
+ const scale=Math.min(1,height/70);
+ const count=Math.max(4,Math.round(width/(48*scale)));
+ const wave=x=>7*scale+12*scale*(1-Math.cos(x/(300*scale)*2*Math.PI))/2;
+ const parts=[];
+ let path='';
+ for(let x=-5;x<=width+5;x+=3) path+=(path?' L':'M')+x+' '+wave(x);
+ parts.push('<path d="'+path+'" stroke="#75958d" stroke-width="1.8" fill="none"/>');
+ for(let i=0;i<count;i++){
+  const x=(i+.5)*width/count;
+  const y=wave(x);
+  const color=palette[i%palette.length];
+  const tilt=12*Math.sin(i*2.7);
+  const delay=-((i*1.73)%6);
+  parts.push(`<g transform="translate(${x} ${y}) scale(${scale}) rotate(${tilt})"><path d="M0 0v9" stroke="#90a59c" stroke-width="1.8"/><rect x="-3.6" y="7" width="7.2" height="6" rx="1.7" fill="#ad9e77"/><g transform="translate(0 20)" fill="${color}" class="lamp" style="animation-delay:${delay}s"><circle r="26" mask="url(#light)" opacity=".42"/><ellipse rx="5.6" ry="8.5"/><ellipse cx="-1.7" cy="-2" rx="1.3" ry="3.3" fill="#fff" opacity=".8"/></g></g>`);
+ }
+ strand.innerHTML=parts.join('');
+}
+function setSpeed(value){
+ // Ползунок 1–10: от медленного (6.5 с) к быстрому (1.2 с).
+ const seconds=(7.1-Number(value)*.59).toFixed(2);
+ scene.style.setProperty('--speed',seconds+'s');
+}
+settingsToggle.addEventListener('click',()=>{
+ const isOpen=settingsToggle.getAttribute('aria-expanded')==='true';
+ settingsToggle.setAttribute('aria-expanded',String(!isOpen));
+ settingsPanel.hidden=isOpen;
+});
+toggleButton.addEventListener('click',()=>{
+ isPaused=!isPaused;
+ scene.classList.toggle('paused',isPaused);
+ toggleButton.textContent=isPaused?'▶ Продолжить':'❚❚ Пауза';
+ toggleButton.setAttribute('aria-pressed',String(isPaused));
+});
+speedInput.addEventListener('input',event=>setSpeed(event.target.value));
+const observer=new ResizeObserver(()=>{
+ cancelAnimationFrame(resizeFrame);
+ resizeFrame=requestAnimationFrame(draw);
+});
+observer.observe(scene);
+setSpeed(speedInput.value);
+draw();
+</script>
+</body>
+</html>
